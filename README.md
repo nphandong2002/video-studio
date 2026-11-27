@@ -10,7 +10,9 @@ Phần chụp Threads, làm sạch chữ, giọng đọc và ghép ffmpeg dựa 
 ## Chạy
 
 Nhấp đúp **`run.bat`**. Lần đầu nó tự tạo môi trường Python 3.12, cài thư viện và Chromium
-(vài phút). Cửa sổ app mở bằng Edge/Chrome ở chế độ ứng dụng; đóng cửa sổ là thoát.
+(vài phút). Cửa sổ app mở bằng Edge/Chrome ở chế độ ứng dụng (không có cửa sổ cmd; log ghi vào
+`data/studio.log`); đóng cửa sổ là thoát. Bấm `run.bat` khi app đang chạy chỉ mở lại cửa sổ,
+không chạy thêm bản thứ hai. Muốn xem log trực tiếp: `.venv\Scripts\python.exe -m studio`.
 
 ```powershell
 .\run.bat

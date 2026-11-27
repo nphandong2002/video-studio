@@ -9,8 +9,10 @@ if not exist ".venv\Scripts\python.exe" (
   ".venv\Scripts\python.exe" -m pip install --no-deps vietocr==0.3.13 || goto :fail
   ".venv\Scripts\python.exe" -m playwright install chromium || goto :fail
 )
-".venv\Scripts\python.exe" -m studio %*
-exit /b %errorlevel%
+rem pythonw: no console window; output goes to data\studio.log.
+rem For a console with live logs run:  .venv\Scripts\python.exe -m studio
+start "" ".venv\Scripts\pythonw.exe" -m studio %*
+exit /b 0
 
 :fail
 echo.

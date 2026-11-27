@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -72,6 +73,19 @@ async def main(port: int, window: bool) -> None:
     serving = asyncio.create_task(server.serve())
     while not server.started and not serving.done():
         await asyncio.sleep(0.1)
+    if not server.started:
+        # Port taken while starting (run.bat clicked twice): use the studio that won it.
+        with contextlib.suppress(BaseException):
+            serving.result()
+        for _ in range(60):
+            if running_studio(port):
+                if window:
+                    open_window(url)
+                return
+            await asyncio.sleep(0.5)
+        print(f"Không mở được cổng {port}: đang có ứng dụng khác dùng. Thử: run.bat --port 8800",
+              flush=True)
+        return
     print(f"Video Studio đang chạy: {url}  (Ctrl+C để thoát)", flush=True)
     process = open_window(url) if window else None
     try:
@@ -89,11 +103,42 @@ async def main(port: int, window: bool) -> None:
             await browsers.stop()
 
 
+LOG_FILE = DATA / "studio.log"
+
+
+def quiet_console() -> None:
+    """pythonw (run.bat) has no console: write output to data/studio.log instead."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    DATA.mkdir(parents=True, exist_ok=True)
+    log = open(LOG_FILE, "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+    sys.stdout = sys.stdout or log
+    sys.stderr = sys.stderr or log
+
+
+def running_studio(port: int) -> bool:
+    """True when a Video Studio is already serving on this port."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=3) as reply:  # noqa: S310
+            return b'"settings"' in reply.read(4096)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def run() -> None:
     parser = argparse.ArgumentParser(prog="studio")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-window", action="store_true")
     args = parser.parse_args()
+    quiet_console()
+    if not args.no_window and free_port(args.port) != args.port:
+        # Port busy: when it is a studio (maybe still starting), open a window on it
+        # instead of starting a second server; otherwise fall back to a free port.
+        for _ in range(20):
+            if running_studio(args.port):
+                open_window(f"http://127.0.0.1:{args.port}")
+                return
+            time.sleep(0.5)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     if sys.platform == "win32":
