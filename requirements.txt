@@ -1,0 +1,23 @@
+# Video Studio — runtime dependencies (versions the app was tested with, 2026-11-27).
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic>=2.10
+playwright==1.65.2
+Pillow==13.0.0
+edge-tts==7.3.1
+# Nextcloud WebDAV (shared backgrounds / memes / music)
+httpx>=0.28
+# ffmpeg build with libx264 / NVENC, used when ffmpeg is not on PATH.
+imageio-ffmpeg>=0.6
+# VietOCR (text in chat / comment screenshots). vietocr itself is installed with
+# --no-deps by run.bat (its own pins, e.g. Pillow 10, clash with this app); what it needs:
+torch>=2.5
+torchvision>=0.20
+einops>=0.8
+gdown>=5
+pyyaml>=6
+requests>=2.31
+tqdm>=4.66
+# 25 offline Vietnamese voices + fallback when Edge's online voices fail.
+# Optional: remove this line for a lighter install (the model, ~650 MB, downloads on first use).
+vieneu==3.8.5

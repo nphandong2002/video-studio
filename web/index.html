@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232563eb'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/card.css">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5z" fill="currentColor"/></svg></div>
+    <div class="brand-name">Video Studio</div>
+    <div class="brand-sub">Tạo video short từ Threads</div>
+  </div>
+  <div class="top-chips">
+    <span class="chip" id="chipFfmpeg" title="">FFmpeg</span>
+    <span class="chip" id="chipGpu">CPU x264</span>
+    <span class="chip" id="chipCloud" hidden></span>
+    <span class="chip" id="chipProfile"><i class="dot"></i><span>Chrome Profile</span></span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- LEFT: settings -->
+  <aside class="col col-left" id="left">
+    <!-- 1. Source -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span data-icon="globe"></span>1. Nguồn bài viết Threads</h2>
+        <button class="btn btn-ghost btn-sm" id="btnLogin" title="Mở Chrome để bạn tự đăng nhập Threads (xem được nhiều bình luận hơn)"><span data-icon="login"></span>Đăng nhập Chrome</button>
+      </div>
+      <div class="seg" data-setting="link_mode">
+        <button data-value="single"><span data-icon="link"></span>1 Link bài viết</button>
+        <button data-value="batch"><span data-icon="layers"></span>Nhiều link hàng loạt</button>
+      </div>
+
+      <div data-show="link_mode=single">
+        <div class="input-icon">
+          <span data-icon="link"></span>
+          <input id="url" type="text" placeholder="https://www.threads.com/@user/post/..." spellcheck="false">
+        </div>
+        <div class="row between">
+          <label class="muted">Số bình luận lấy:</label>
+          <div class="num"><input type="number" min="0" max="30" data-setting="comments"><span>cmt</span></div>
+        </div>
+        <div class="row gap">
+          <button class="btn btn-primary grow" id="btnScan"><span data-icon="search"></span>1. Quét bài viết</button>
+          <button class="btn btn-secondary grow" id="btnAuto" title="Quét rồi dựng video luôn"><span data-icon="zap" class="ic-yellow"></span>Tự động A–Z</button>
+        </div>
+      </div>
+
+      <div data-show="link_mode=batch">
+        <div class="row between">
+          <label class="muted">Dán danh sách link (mỗi dòng 1 link):</label>
+          <button class="btn btn-link" id="btnPaste"><span data-icon="clipboard"></span>Dán clipboard</button>
+        </div>
+        <textarea id="batchUrls" class="mono" rows="5" spellcheck="false" placeholder="https://www.threads.com/share/...&#10;https://www.threads.com/@user/post/..."></textarea>
+        <div class="row between">
+          <span class="muted" id="batchCount">Đã nhận diện: 0 link Threads</span>
+          <div class="num"><span class="pre">Mỗi link:</span><input type="number" min="0" max="30" data-setting="batch_comments"><span>cmt</span></div>
+        </div>
+        <div class="row between">
+          <label class="muted">Số luồng xử lý đồng thời:</label>
+          <div class="num"><input type="number" min="1" max="6" data-setting="concurrency"><span>luồng</span></div>
+        </div>
+        <button class="btn btn-primary full" id="btnBatch"><span data-icon="layers"></span>Bắt đầu tạo hàng loạt</button>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" data-setting="use_profile"><span>Quét bằng Chrome Profile đã đăng nhập</span></label>
+        <label class="check"><input type="checkbox" data-setting="hide_identity"><span>Ẩn tên &amp; ảnh đại diện (ảnh chụp gốc)</span></label>
+      </div>
+    </section>
+
+    <!-- 2. Voices -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span data-icon="mic"></span>2. List giọng Việt</h2>
+        <button class="btn btn-ghost btn-sm" id="btnDict"><span data-icon="book"></span>Từ điển</button>
+      </div>
+      <div class="seg" data-setting="voice_mode">
+        <button data-value="random"><span data-icon="shuffle"></span><span id="poolLabel">Random giọng</span></button>
+        <button data-value="fixed"><span data-icon="pin"></span>Cố định (Gốc &amp; Cmt)</button>
+      </div>
+      <div data-show="voice_mode=random" class="subbox">
+        <div class="row between small">
+          <span>Tick giọng vào Pool (<b id="poolCount">0</b>):</span>
+          <span class="nowrap"><a href="#" id="poolTop">Top 3 hot</a> · <a href="#" id="poolAll">Chọn hết</a> · <a href="#" id="poolNone">Bỏ hết</a></span>
+        </div>
+        <div class="voice-list" id="voiceList"></div>
+        <p class="hint">* Mỗi box (bài gốc và từng bình luận) sẽ tự động bốc ngẫu nhiên 1 giọng trong danh sách đã tick.</p>
+      </div>
+      <div data-show="voice_mode=fixed" class="subbox">
+        <label class="field-label">Giọng đọc bài gốc</label>
+        <div class="row gap"><select id="voicePost" class="grow"></select><button class="icon-btn" data-play="voicePost" title="Nghe thử"><span data-icon="play"></span></button></div>
+        <label class="field-label">Giọng đọc bình luận</label>
+        <div class="row gap"><select id="voiceComment" class="grow"></select><button class="icon-btn" data-play="voiceComment" title="Nghe thử"><span data-icon="play"></span></button></div>
+      </div>
+      <label class="check mt"><input type="checkbox" data-setting="speaker_voices"><span>Ảnh chat / bình luận: mỗi người nói một giọng</span></label>
+      <div class="slider-block">
+        <div class="row between"><label><span data-icon="sliders"></span>Tốc độ đọc giọng:</label><span class="badge mono" id="speedLabel">1.10x</span></div>
+        <input type="range" min="0.8" max="1.5" step="0.05" data-setting="speed">
+        <div class="row between tiny muted"><span>0.8x (Chậm)</span><span>1.1x (Chuẩn)</span><span>1.5x (Nhanh)</span></div>
+      </div>
+    </section>
+
+    <!-- 3. Background, memes, layout -->
+    <section class="panel">
+      <div class="panel-head"><h2><span data-icon="film"></span>3. Video nền, meme &amp; bố cục</h2></div>
+
+      <div class="subbox">
+        <label class="field-label"><span data-icon="layout"></span>Bố cục video:</label>
+        <div class="seg" data-setting="layout">
+          <button data-value="card">Thẻ giữa (meme đè lên)</button>
+          <button data-value="card_meme">Thẻ trên + khung meme</button>
+        </div>
+      </div>
+
+      <div class="subbox">
+        <label class="field-label"><span data-icon="film"></span>Nguồn video nền:</label>
+        <div class="seg seg3" data-setting="bg_source">
+          <button data-value="folder">Thư mục (Random)</button>
+          <button data-value="file">File video</button>
+          <button data-value="preset">Hiệu ứng 3D</button>
+        </div>
+        <div data-show="bg_source=folder">
+          <div class="path-row"><input type="text" data-setting="bg_folder" spellcheck="false"><button class="btn btn-ghost btn-sm" data-pick="bg_folder" data-kind="folder"><span data-icon="folder"></span>Duyệt</button></div>
+          <div class="tiny muted" id="bgFolderInfo"></div>
+        </div>
+        <div data-show="bg_source=file">
+          <div class="path-row"><input type="text" data-setting="bg_file" spellcheck="false" placeholder="Chọn một file video..."><button class="btn btn-ghost btn-sm" data-pick="bg_file" data-kind="file" data-filter="video"><span data-icon="folder"></span>Duyệt</button></div>
+        </div>
+        <div data-show="bg_source=preset">
+          <div class="row between small"><span>Bộ sưu tập hiệu ứng chuyển động:</span><span class="accent mono" id="presetCount"></span></div>
+          <div class="preset-grid" id="presetGrid"></div>
+        </div>
+      </div>
+
+      <div class="subbox">
+        <div class="row between">
+          <label class="field-label nomb"><span data-icon="sparkles"></span>Meme theo từng box:</label>
+          <span class="tiny muted" id="memeInfo"></span>
+        </div>
+        <p class="hint nomt">Meme chỉ hiện ở box / dòng được gắn (chọn trong từng box), không chạy suốt video.</p>
+        <div class="row between">
+          <label class="muted">Tự gắn meme ngẫu nhiên khi quét:</label>
+          <div class="num"><input type="number" min="0" max="100" data-setting="meme_auto_percent"><span>% box</span></div>
+        </div>
+        <div class="row between">
+          <label class="muted">Mỗi meme hiện tối đa:</label>
+          <div class="num"><input type="number" min="1" max="15" step="0.5" data-setting="meme_max_seconds"><span>giây</span></div>
+        </div>
+        <div class="row between">
+          <label class="muted">Âm lượng tiếng meme:</label>
+          <div class="num"><input type="number" min="0" max="150" data-setting="meme_volume"><span>%</span></div>
+        </div>
+        <label class="check"><input type="checkbox" data-setting="meme_chroma"><span>Xoá nền xanh lá (meme green screen)</span></label>
+        <div class="path-row"><input type="text" data-setting="meme_folder" spellcheck="false"><button class="btn btn-ghost btn-sm" data-pick="meme_folder" data-kind="folder"><span data-icon="folder"></span>Duyệt</button></div>
+        <div class="tiny muted mt">GIF / PNG / WebP trong suốt hiện như sticker đè lên thẻ; MP4 hiện kèm tiếng.</div>
+      </div>
+
+      <div class="subbox">
+        <div class="row between">
+          <label class="field-label nomb"><span data-icon="music"></span>Nhạc nền (BGM):</label>
+          <span class="small">Âm lượng: <span class="badge mono" id="bgmLabel">14%</span></span>
+        </div>
+        <div class="seg seg3" data-setting="bgm_mode">
+          <button data-value="off">Tắt nhạc</button>
+          <button data-value="file">1 File nhạc</button>
+          <button data-value="folder">Thư mục (Random)</button>
+        </div>
+        <div data-show="bgm_mode=file" class="path-row"><input type="text" data-setting="bgm_file" spellcheck="false" placeholder="Chọn file nhạc..."><button class="btn btn-ghost btn-sm" data-pick="bgm_file" data-kind="file" data-filter="audio"><span data-icon="folder"></span>Duyệt</button></div>
+        <div data-show="bgm_mode=folder">
+          <div class="path-row"><input type="text" data-setting="bgm_folder" spellcheck="false"><button class="btn btn-ghost btn-sm" data-pick="bgm_folder" data-kind="folder"><span data-icon="folder"></span>Duyệt</button></div>
+          <div class="tiny muted" id="bgmInfo"></div>
+        </div>
+        <input type="range" min="0" max="60" step="1" data-setting="bgm_volume" data-hide="bgm_mode=off">
+      </div>
+
+      <div class="subbox">
+        <div class="row between">
+          <label class="field-label nomb"><span data-icon="search"></span>Đọc chữ trong ảnh (VietOCR):</label>
+          <span class="tiny muted" id="ocrInfo"></span>
+        </div>
+        <label class="check"><input type="checkbox" data-setting="ocr_enabled"><span>Tự đọc chữ ảnh chat / bình luận khi quét, tách tên người dùng</span></label>
+        <div class="row between">
+          <label class="muted">Model:</label>
+          <select data-setting="ocr_model"><option value="vgg_seq2seq">Nhanh (vgg_seq2seq, 90 MB)</option><option value="vgg_transformer">Chính xác hơn (vgg_transformer, 150 MB)</option></select>
+        </div>
+      </div>
+
+      <div class="subbox">
+        <label class="field-label"><span data-icon="image"></span>Kiểu thẻ:</label>
+        <div class="seg" data-setting="card_style">
+          <button data-value="redraw">Vẽ lại (sửa chữ được)</button>
+          <button data-value="screenshot">Ảnh chụp gốc</button>
+        </div>
+        <div class="row between">
+          <label class="muted">Độ rộng thẻ:</label>
+          <span class="badge mono" id="cardWidthLabel">88%</span>
+        </div>
+        <input type="range" min="60" max="98" step="1" data-setting="card_width">
+      </div>
+
+      <div class="subbox">
+        <label class="field-label"><span data-icon="video"></span>Xuất video:</label>
+        <div class="row between">
+          <label class="muted">Chất lượng:</label>
+          <select data-setting="quality"><option value="fast">Nhanh (file nhỏ)</option><option value="balanced">Cân bằng</option><option value="high">Cao (render lâu hơn)</option></select>
+        </div>
+        <label class="field-label small">Thư mục Output:</label>
+        <div class="path-row"><input type="text" data-setting="output_dir" spellcheck="false"><button class="btn btn-ghost btn-sm" data-pick="output_dir" data-kind="folder"><span data-icon="folder"></span>Duyệt</button></div>
+      </div>
+
+      <div class="row between theme-row">
+        <div class="row gap-s">
+          <span class="muted">Màu thẻ:</span>
+          <button class="btn btn-ghost btn-sm" id="btnTheme"><span data-icon="sun"></span><span>Sáng</span></button>
+        </div>
+        <label class="check" id="nvencWrap" title="Mã hoá bằng GPU NVIDIA (nhanh hơn)"><input type="checkbox" data-setting="nvenc"><span><span data-icon="cpu" class="ic-green"></span>GPU NVENC</span></label>
+      </div>
+    </section>
+
+    <!-- 4. Nextcloud shared library -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span data-icon="cloud"></span>4. Thư viện chung Nextcloud</h2>
+        <span class="mini-chip" id="ncBadge">Tắt</span>
+      </div>
+      <label class="check"><input type="checkbox" data-setting="nc_enabled"><span>Dùng nền, meme, nhạc dùng chung trên Nextcloud</span></label>
+      <div data-show="nc_enabled=true">
+        <label class="field-label small mt">Địa chỉ Nextcloud</label>
+        <input type="text" class="full-w" data-setting="nc_url" spellcheck="false" placeholder="https://nextcloud.example.com">
+        <div class="two">
+          <div>
+            <label class="field-label small mt">Tên đăng nhập</label>
+            <input type="text" class="full-w" data-setting="nc_user" spellcheck="false" autocomplete="off">
+          </div>
+          <div>
+            <label class="field-label small mt">Thư mục chung</label>
+            <input type="text" class="full-w" data-setting="nc_root" spellcheck="false">
+          </div>
+        </div>
+        <label class="field-label small mt">App password <a href="#" id="ncHelp" class="tiny">Tạo app password ↗</a></label>
+        <div class="path-row nomt">
+          <input type="password" id="ncPassword" autocomplete="new-password" spellcheck="false">
+          <button class="btn btn-ghost btn-sm" id="ncSavePass">Lưu</button>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" data-setting="nc_auto_sync"><span>Tự đồng bộ khi mở app</span></label>
+          <label class="check"><input type="checkbox" data-setting="nc_upload_output"><span>Tự tải video đã xuất lên Nextcloud (thư mục output)</span></label>
+        </div>
+        <div class="row gap">
+          <button class="btn btn-secondary grow" id="ncCheck"><span data-icon="check"></span>Kiểm tra kết nối</button>
+          <button class="btn btn-primary grow" id="ncSync"><span data-icon="refresh"></span>Đồng bộ ngay</button>
+        </div>
+        <div class="cloud-status small" id="ncStatus"></div>
+        <p class="hint">Đồng bộ chỉ thêm, không xoá: file mới trên Nextcloud được tải về máy, file mới trong các thư mục assets trên máy được tải lên <code>backgrounds/ memes/ bgm/</code>.</p>
+      </div>
+    </section>
+  </aside>
+
+  <!-- CENTER -->
+  <section class="col col-center">
+    <div class="tabs">
+      <button class="tab active" data-tab="boxes"><span>Danh sách Box (<span id="boxTotal">0</span>)</span></button>
+      <button class="tab" data-tab="batch"><span>Tiến độ hàng loạt</span><span class="pill-count" id="batchTotal" hidden>0</span></button>
+    </div>
+
+    <div class="center-body">
+      <div class="tab-pane active" id="paneBoxes">
+        <div class="list-head">
+          <h3>Danh sách box đã cắt khung <span class="pill" id="selCount">0/0 chọn</span></h3>
+          <div class="small"><a href="#" id="memeRandom" title="Gắn meme ngẫu nhiên cho ~N% box (chỉnh N ở mục meme)">🎲 Meme ngẫu nhiên</a><span class="sep">|</span><a href="#" id="memeClear">Bỏ hết meme</a><span class="sep">|</span><a href="#" id="selAll">Chọn hết</a><span class="sep">|</span><a href="#" id="selNone">Bỏ chọn</a></div>
+        </div>
+        <div class="box-list" id="boxList"></div>
+      </div>
+
+      <div class="tab-pane" id="paneBatch">
+        <div class="list-head">
+          <h3><span data-icon="layers"></span>Tiến độ hàng loạt <span class="pill" id="batchVideos">0 video</span></h3>
+          <div class="row gap-s" id="batchChips"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="batch-table">
+            <thead><tr><th>#</th><th>Link Threads</th><th>Trạng thái</th><th>Chi tiết tiến trình</th><th class="right">Thao tác</th></tr></thead>
+            <tbody id="batchBody"></tbody>
+          </table>
+          <div class="empty" id="batchEmpty">Chưa có hàng loạt nào. Chọn “Nhiều link hàng loạt” ở cột trái, dán link rồi bấm “Bắt đầu tạo hàng loạt”.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="console" id="console">
+      <div class="console-head">
+        <div class="row gap-s"><span class="term">&gt;_</span><b>CONSOLE LOG</b><span class="pill mono" id="logCount">0</span><span class="console-state" id="consoleState"><i class="dot"></i>Sẵn sàng</span></div>
+        <div class="row gap-s">
+          <button class="icon-btn" id="btnClearLog" title="Xoá log"><span data-icon="trash"></span></button>
+          <button class="icon-btn" id="btnToggleLog" title="Thu gọn"><span data-icon="chevronDown"></span></button>
+        </div>
+      </div>
+      <div class="console-body mono" id="logBody"></div>
+    </div>
+
+    <footer class="actionbar">
+      <div class="status">
+        <div class="status-line"><span class="status-ico" id="statusIco"><i class="dot"></i></span><span id="statusText">Sẵn sàng. Dán link Threads để bắt đầu.</span><span class="status-pct mono" id="statusPct"></span></div>
+        <div class="progress"><div id="progressBar"></div></div>
+      </div>
+      <button class="btn btn-secondary" id="btnOutput"><span data-icon="folder"></span>Mở thư mục Output</button>
+      <button class="btn btn-primary btn-lg" id="btnRender"><span data-icon="video"></span><span>2. Tạo video (Render MP4)</span></button>
+    </footer>
+  </section>
+
+  <!-- RIGHT: preview -->
+  <aside class="col col-right">
+    <div class="preview-head">
+      <div class="preview-title"><span data-icon="phone"></span><div><b class="nowrap">XEM TRƯỚC</b><b>9:16</b></div></div>
+      <div class="seg seg-mini" id="previewMode">
+        <button data-value="layout" class="active">Bố cục</button>
+        <button data-value="result"><i class="dot" id="resultDot" hidden></i>Video kết quả</button>
+      </div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone" id="phone">
+        <div class="phone-layout" id="phoneLayout">
+          <video id="pvBg" muted loop autoplay playsinline></video>
+          <div class="pv-meme" id="pvMeme"></div>
+          <div class="pv-card" id="pvCard"></div>
+          <div class="pv-empty" id="pvEmpty">Chưa có box nào.<br>Quét một bài viết để xem trước.</div>
+        </div>
+        <div class="phone-result" id="phoneResult" hidden>
+          <video id="pvResult" controls playsinline></video>
+          <div class="pv-empty" id="pvResultEmpty">Chưa có video kết quả.<br>Bấm “Tạo video” để render.</div>
+        </div>
+      </div>
+      <div class="result-info" id="resultInfo" hidden></div>
+    </div>
+    <div class="preview-nav">
+      <button class="btn btn-ghost btn-sm" id="pvPrev"><span data-icon="chevronLeft"></span>Trước</button>
+      <span id="pvIndex">Box #0 (0/0)</span>
+      <button class="btn btn-ghost btn-sm" id="pvNext">Tiếp<span data-icon="chevronRight"></span></button>
+    </div>
+  </aside>
+</main>
+
+<!-- Dictionary dialog -->
+<div class="modal" id="dictModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h3><span data-icon="book"></span>Từ điển phát âm</h3><button class="icon-btn" data-close><span data-icon="x"></span></button></div>
+    <p class="hint">Thay từ trước khi đọc (không đổi chữ trên thẻ). Ví dụ: <code>kkk</code> → <code>ca ca ca</code>, <code>AI</code> → <code>ây ai</code>. Viết tắt phổ biến (ko, đc, mn, ...) đã có sẵn.</p>
+    <div class="dict-rows" id="dictRows"></div>
+    <div class="row between">
+      <button class="btn btn-ghost btn-sm" id="dictAdd"><span data-icon="plus"></span>Thêm dòng</button>
+      <div class="row gap-s"><button class="btn btn-secondary" data-close>Huỷ</button><button class="btn btn-primary" id="dictSave">Lưu từ điển</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/static/card.js"></script>
+<script src="/static/icons.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

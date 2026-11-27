@@ -1,0 +1,107 @@
+"""Start the studio: local server + an app window (Edge / Chrome in app mode).
+
+    python -m studio              # opens the window
+    python -m studio --no-window  # server only, open http://127.0.0.1:<port> yourself
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import contextlib
+import logging
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import webbrowser
+from pathlib import Path
+
+import uvicorn
+
+from studio import cards
+from studio.browser import browsers
+from studio.paths import DATA
+
+
+def free_port(preferred: int) -> int:
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.1", preferred))
+            return preferred
+        except OSError:
+            sock.bind(("127.0.0.1", 0))
+            return int(sock.getsockname()[1])
+
+
+def app_browser() -> str | None:
+    candidates = [
+        os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+        os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+        os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+        os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+    ]
+    for candidate in candidates:
+        if Path(candidate).is_file():
+            return candidate
+    return shutil.which("msedge") or shutil.which("google-chrome") or shutil.which("chromium")
+
+
+def open_window(url: str) -> subprocess.Popen[bytes] | None:
+    exe = app_browser()
+    if exe is None:
+        webbrowser.open(url)
+        return None
+    profile = DATA / "app-window"
+    return subprocess.Popen(  # noqa: S603
+        [exe, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1680,1020",
+         "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"],
+    )
+
+
+async def main(port: int, window: bool) -> None:
+    url = f"http://127.0.0.1:{port}"
+    cards.BASE_URL = url
+    from studio.server import app
+
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning",
+                            access_log=False)
+    server = uvicorn.Server(config)
+    serving = asyncio.create_task(server.serve())
+    while not server.started and not serving.done():
+        await asyncio.sleep(0.1)
+    print(f"Video Studio đang chạy: {url}  (Ctrl+C để thoát)", flush=True)
+    process = open_window(url) if window else None
+    try:
+        if process is not None:
+            opened = time.time()
+            while process.poll() is None and not serving.done():
+                await asyncio.sleep(0.5)
+            # A window that closed within seconds was handed to a running browser:
+            # keep serving. Otherwise closing the window quits the app.
+            if time.time() - opened > 5 and not serving.done():
+                server.should_exit = True
+        await serving
+    finally:
+        with contextlib.suppress(Exception):
+            await browsers.stop()
+
+
+def run() -> None:
+    parser = argparse.ArgumentParser(prog="studio")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--no-window", action="store_true")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    if sys.platform == "win32":
+        with contextlib.suppress(Exception):
+            sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(main(free_port(args.port), not args.no_window))
+
+
+if __name__ == "__main__":
+    run()

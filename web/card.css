@@ -1,0 +1,72 @@
+/* The post / comment card drawn into the video. Shared by the live preview and the
+   renderer (Chromium screenshots the same markup), so what you see is what you get. */
+.tcard {
+  --c-bg: #ffffff;
+  --c-text: #101010;
+  --c-muted: #8a8a8a;
+  --c-line: #e6e6e6;
+  --c-heart: #ff3040;
+  box-sizing: border-box;
+  width: 480px;
+  padding: 18px 20px 16px;
+  border-radius: 22px;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: "Segoe UI", -apple-system, "Helvetica Neue", Arial, "Segoe UI Emoji", sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  text-align: left;
+}
+.tcard.dark {
+  --c-bg: #181818;
+  --c-text: #f3f5f7;
+  --c-muted: #8f8f8f;
+  --c-line: #333333;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  border: 1px solid #2a2a2a;
+}
+.tcard * { box-sizing: border-box; }
+.tcard-head { display: flex; align-items: center; gap: 11px; }
+.tcard-avatar {
+  width: 40px; height: 40px; border-radius: 50%; flex: none; object-fit: cover;
+  background: linear-gradient(135deg, #f9ce34, #ee2a7b 55%, #6228d7);
+}
+.tcard-avatar.letter {
+  display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px;
+}
+.tcard-who { flex: 1; min-width: 0; line-height: 1.2; }
+.tcard-name {
+  font-weight: 700; font-size: 15.5px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tcard-date { color: var(--c-muted); font-size: 12.5px; margin-top: 2px; }
+.tcard-brand {
+  display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px;
+  color: var(--c-text); opacity: 0.85; flex: none;
+}
+.tcard-brand svg { width: 15px; height: 15px; }
+.tcard-text {
+  margin-top: 12px; font-size: 18px; line-height: 1.42; white-space: pre-wrap;
+  word-wrap: break-word; overflow-wrap: anywhere;
+}
+.tcard-text:empty { display: none; }
+.tcard-media { display: grid; gap: 6px; margin-top: 12px; }
+.tcard-media.n2, .tcard-media.n4 { grid-template-columns: 1fr 1fr; }
+.tcard-media.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.tcard-media img {
+  width: 100%; border-radius: 12px; display: block; object-fit: cover; max-height: 560px;
+  border: 1px solid var(--c-line);
+}
+/* Line by line: the whole picture, uncovered from the top (height set by card.js). */
+.tcard-reveal { margin-top: 12px; overflow: hidden; }
+.tcard-reveal .tcard-media { margin-top: 0; }
+.tcard.revealing .tcard-media img { max-height: none; object-fit: contain; }
+.tcard.revealing .tcard-media.n1 img { border-radius: 12px; }
+.tcard-media.n2 img, .tcard-media.n3 img, .tcard-media.n4 img { height: 190px; }
+.tcard-foot {
+  display: flex; gap: 20px; margin-top: 14px; color: var(--c-muted); font-size: 13.5px;
+  align-items: center;
+}
+.tcard-foot span { display: inline-flex; align-items: center; gap: 5px; }
+.tcard-foot svg { width: 17px; height: 17px; }
+.tcard-foot .heart svg { color: var(--c-heart); }
