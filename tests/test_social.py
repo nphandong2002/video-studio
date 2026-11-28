@@ -108,3 +108,18 @@ def test_bad_client_file(tmp_path: Path) -> None:
     bad.write_text('{"foo": 1}')
     with pytest.raises(youtube.YouTubeError, match="Desktop app"):
         youtube.load_client(str(bad))
+
+
+def test_lan_access_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from studio import lan
+
+    monkeypatch.setattr(lan, "KEY_FILE", tmp_path / "key.txt")
+    key = lan.access_key()
+    assert len(key) >= 12 and lan.access_key() == key
+    assert lan.key_ok(key) and not lan.key_ok("wrong") and not lan.key_ok(None)
+    assert lan.is_local("127.0.0.1") and lan.is_local("::1") and not lan.is_local("192.168.1.5")
+    monkeypatch.setitem(lan.state, "host", "127.0.0.1")
+    assert lan.urls() == []
+    monkeypatch.setitem(lan.state, "host", "192.168.1.9")
+    monkeypatch.setitem(lan.state, "port", 8765)
+    assert lan.urls() == [f"http://192.168.1.9:8765/?key={key}"]

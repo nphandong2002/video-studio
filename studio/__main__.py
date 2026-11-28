@@ -22,18 +22,19 @@ from pathlib import Path
 
 import uvicorn
 
-from studio import cards
+from studio import cards, lan
+from studio import settings as settings_store
 from studio.browser import browsers
 from studio.paths import DATA
 
 
-def free_port(preferred: int) -> int:
+def free_port(preferred: int, host: str = "127.0.0.1") -> int:
     with socket.socket() as sock:
         try:
-            sock.bind(("127.0.0.1", preferred))
+            sock.bind((host, preferred))
             return preferred
         except OSError:
-            sock.bind(("127.0.0.1", 0))
+            sock.bind((host, 0))
             return int(sock.getsockname()[1])
 
 
@@ -62,12 +63,13 @@ def open_window(url: str) -> subprocess.Popen[bytes] | None:
     )
 
 
-async def main(port: int, window: bool) -> None:
+async def main(port: int, window: bool, host: str = "127.0.0.1") -> None:
     url = f"http://127.0.0.1:{port}"
     cards.BASE_URL = url
+    lan.state.update(host=host, port=port)
     from studio.server import app
 
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning",
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning",
                             access_log=False)
     server = uvicorn.Server(config)
     serving = asyncio.create_task(server.serve())
@@ -87,6 +89,8 @@ async def main(port: int, window: bool) -> None:
               flush=True)
         return
     print(f"Video Studio đang chạy: {url}  (Ctrl+C để thoát)", flush=True)
+    for link in lan.urls():
+        print(f"Mở từ máy khác trong mạng: {link}", flush=True)
     process = open_window(url) if window else None
     try:
         if process is not None:
@@ -129,9 +133,13 @@ def run() -> None:
     parser = argparse.ArgumentParser(prog="studio")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-window", action="store_true")
+    parser.add_argument("--host", default=None,
+                        help="0.0.0.0 = mở cho máy khác trong mạng (mặc định: server_host "
+                             "trong data/settings.json, 127.0.0.1)")
     args = parser.parse_args()
     quiet_console()
-    if not args.no_window and free_port(args.port) != args.port:
+    host = args.host or settings_store.load().server_host
+    if not args.no_window and free_port(args.port, host) != args.port:
         # Port busy: when it is a studio (maybe still starting), open a window on it
         # instead of starting a second server; otherwise fall back to a free port.
         for _ in range(20):
@@ -145,7 +153,7 @@ def run() -> None:
         with contextlib.suppress(Exception):
             sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(main(free_port(args.port), not args.no_window))
+        asyncio.run(main(free_port(args.port, host), not args.no_window, host))
 
 
 if __name__ == "__main__":

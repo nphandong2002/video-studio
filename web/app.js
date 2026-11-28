@@ -1199,6 +1199,14 @@
     setProfileChip(S.profile, S.login_open);
     cloud = S.cloud;
     social = S.social;
+    const lanLinks = S.lan || [];
+    const lanChip = $("#chipLan");
+    lanChip.hidden = !lanLinks.length;
+    if (lanLinks.length) {
+      lanChip.innerHTML = icon("link") + "Mở từ máy khác";
+      lanChip.title = "Bấm để copy link (có mã truy cập) cho máy khác trong mạng:\n" + lanLinks.join("\n");
+      lanChip.onclick = () => navigator.clipboard.writeText(lanLinks[0]).then(() => toast("Đã copy link: " + lanLinks[0].split("?")[0])).catch(() => prompt("Link cho máy khác:", lanLinks[0]));
+    }
     $("#ocrInfo").textContent = S.ocr ? "đã cài" : "chưa cài VietOCR";
     buildVoices();
     buildPresets();

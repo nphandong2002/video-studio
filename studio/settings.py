@@ -79,6 +79,10 @@ class Settings(BaseModel):
     social_hashtags: str = "#threads #xuhuong #fyp"
     social_show_browser: bool = True  # watch the browser while it posts
 
+    # Server: 127.0.0.1 = this computer only; 0.0.0.0 = other devices too (with the access
+    # key of data/access_key.txt). Read at start-up; not editable from the UI.
+    server_host: str = "127.0.0.1"
+
     def public(self) -> dict[str, Any]:
         """Settings for the UI: the app password is never sent back."""
         data = self.model_dump()

@@ -435,3 +435,4 @@ input[type="range"] { width: 100%; accent-color: var(--primary2); margin: 6px 0 
 .nomt { margin-top: 0; }
 #postModal textarea { resize: vertical; font: inherit; }
 .status-pill.waiting { color: var(--muted); }
+button.chip { cursor: pointer; font: inherit; }

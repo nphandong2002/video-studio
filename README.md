@@ -136,6 +136,23 @@ Dịch vụ Edge **không chính thức** và hay chặn tạm khi gọi dồn d
 App gom mọi box cùng giọng vào 1 lần gọi, lưu cache từng câu, thử lại; nếu Edge vẫn lỗi và đã
 cài VieNeu thì **tự đổi sang giọng offline cùng giới** và ghi cảnh báo trong log.
 
+## Mở cho máy khác trong mạng (0.0.0.0)
+
+Mặc định server chỉ nghe `127.0.0.1` (chỉ máy này). Để điện thoại / máy khác cùng mạng dùng
+được: đặt `"server_host": "0.0.0.0"` trong `data/settings.json` (hoặc chạy
+`run.bat --host 0.0.0.0`), rồi mở lại app.
+
+- Máy khác phải mở **link có mã truy cập** (`http://<IP>:8765/?key=…`): bấm chip
+  **Mở từ máy khác** ở góc trên để copy; link cũng ghi trong `data/studio.log`. Mã lưu ở
+  `data/access_key.txt` (xoá file để đổi mã). Truy cập không có mã nhận lỗi 401.
+- Ai có link là điều khiển được app, kể cả đăng bài lên tài khoản mạng xã hội đã kết nối:
+  chỉ gửi cho người tin cậy. Kết nối là HTTP thường (không mã hoá) — tránh Wi-Fi công cộng.
+- Tường lửa Windows chặn kết nối vào mặc định. Cho phép cổng 8765 trong mạng nội bộ
+  (PowerShell chạy quyền Administrator):
+  `New-NetFirewallRule -DisplayName "Video Studio 8765" -Direction Inbound -Protocol TCP -LocalPort 8765 -RemoteAddress LocalSubnet -Action Allow`
+- Hộp chọn file / thư mục ("Duyệt") và "Mở vị trí file" vẫn mở trên máy chạy app; đường dẫn
+  là đường dẫn trên máy đó. Kết nối YouTube API chỉ làm được trên máy chạy app.
+
 ## Đăng nhập Chrome (tuỳ chọn)
 
 Khi chưa đăng nhập, Threads chỉ hiện khoảng 15–20 bình luận đầu; "nhiều tim nhất" là trong số

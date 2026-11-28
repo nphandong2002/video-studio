@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from studio import __version__, backgrounds, cards, cloud, media, ocr, voice, youtube
+from studio import __version__, backgrounds, cards, cloud, lan, media, ocr, voice, youtube
 from studio import settings as settings_store
 from studio.browser import browsers, profile_exists
 from studio.events import bus
@@ -30,6 +30,28 @@ from studio.text.speech import spoken
 app = FastAPI(title="Video Studio", version=__version__, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 app.mount("/files/jobs", StaticFiles(directory=JOBS), name="jobs")
+
+
+@app.middleware("http")
+async def _lan_guard(request: Request, call_next: Any) -> Any:
+    """Requests from other devices need the access key (…/?key=… once, then a cookie)."""
+    client = request.client.host if request.client else None
+    if lan.is_local(client):
+        return await call_next(request)
+    from_query = request.query_params.get("key")
+    if not lan.key_ok(from_query or request.cookies.get(lan.COOKIE)):
+        page = ("<!doctype html><meta charset='utf-8'><title>Video Studio</title>"
+                "<body style='font-family:system-ui;background:#0b1220;color:#e2e8f0;"
+                "display:grid;place-items:center;height:100vh;margin:0'><div style='max-width:"
+                "420px;text-align:center'><h2>Cần mã truy cập</h2><p>Mở link “Mở từ máy khác” "
+                "hiện ở góc trên của Video Studio trên máy chạy app (có dạng …/?key=…).</p>"
+                "</div></body>")
+        return HTMLResponse(page, status_code=401)
+    response = await call_next(request)
+    if from_query:
+        response.set_cookie(lan.COOKIE, from_query, max_age=30 * 86400, httponly=True,
+                            samesite="strict")
+    return response
 
 
 @app.exception_handler(RuntimeError)
@@ -64,12 +86,14 @@ async def state() -> dict[str, Any]:
         "ffmpeg": ffmpeg_exe(),
         "nvenc": await media.encoder_works("h264_nvenc"),
         "social": social.state(),
+        "lan": lan.urls(),
         **studio.state(),
     }
 
 
 @app.post("/api/settings")
 async def save_settings(changes: dict[str, Any]) -> dict[str, Any]:
+    changes.pop("server_host", None)  # only from data/settings.json or --host
     try:
         return settings_store.update(changes).public()
     except ValueError as exc:
