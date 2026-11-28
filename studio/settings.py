@@ -70,6 +70,15 @@ class Settings(BaseModel):
     nc_auto_sync: bool = True  # sync when the app starts
     nc_upload_output: bool = False  # upload every rendered video to <root>/output
 
+    # 5. Social posting
+    yt_mode: Literal["api", "browser"] = "api"
+    yt_client_file: str = ""  # client_secret_*.json of a Google Cloud "Desktop app" client
+    yt_privacy: Literal["public", "unlisted", "private"] = "public"
+    social_targets: list[str] = Field(default_factory=list)  # platforms ticked to post to
+    social_auto: bool = False  # post every rendered video to social_targets
+    social_hashtags: str = "#threads #xuhuong #fyp"
+    social_show_browser: bool = True  # watch the browser while it posts
+
     def public(self) -> dict[str, Any]:
         """Settings for the UI: the app password is never sent back."""
         data = self.model_dump()

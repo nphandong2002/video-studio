@@ -261,6 +261,39 @@
         <p class="hint">Đồng bộ chỉ thêm, không xoá: file mới trên Nextcloud được tải về máy, file mới trong các thư mục assets trên máy được tải lên <code>backgrounds/ memes/ bgm/</code>.</p>
       </div>
     </section>
+
+    <!-- 5. Social posting -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span data-icon="send"></span>5. Đăng mạng xã hội</h2>
+        <span class="mini-chip" id="socBadge">0/5</span>
+      </div>
+      <p class="hint nomt">Tick nền tảng muốn đăng. Bấm <b>Kết nối</b>: cửa sổ trình duyệt mở trang đăng nhập, bạn <b>tự đăng nhập</b> rồi đóng cửa sổ.</p>
+      <div class="soc-list" id="socList"></div>
+      <div class="subbox">
+        <label class="field-label">YouTube đăng bằng:</label>
+        <div class="seg" data-setting="yt_mode">
+          <button data-value="api">API chính thức</button>
+          <button data-value="browser">Trình duyệt</button>
+        </div>
+        <div data-show="yt_mode=api">
+          <label class="field-label small mt">File client_secret (.json) <a href="#" id="ytHelp" class="tiny">Tạo trên Google Cloud ↗</a></label>
+          <div class="path-row nomt"><input type="text" data-setting="yt_client_file" spellcheck="false" placeholder="client_secret_....json"><button class="btn btn-ghost btn-sm" data-pick="yt_client_file" data-kind="file" data-filter="json"><span data-icon="folder"></span>Duyệt</button></div>
+          <p class="hint warn">Google để mọi video tải lên qua API ở chế độ <b>riêng tư</b> cho tới khi dự án Google Cloud của bạn qua kiểm duyệt API. Muốn đăng công khai ngay: chọn “Trình duyệt”.</p>
+        </div>
+        <div class="row between">
+          <label class="muted">Hiển thị trên YouTube:</label>
+          <select data-setting="yt_privacy"><option value="public">Công khai</option><option value="unlisted">Không công khai</option><option value="private">Riêng tư</option></select>
+        </div>
+      </div>
+      <label class="field-label small mt">Hashtag thêm vào cuối mô tả</label>
+      <input type="text" class="full-w" data-setting="social_hashtags" spellcheck="false">
+      <div class="checks">
+        <label class="check"><input type="checkbox" data-setting="social_auto"><span>Tự đăng mỗi video vừa render (cả hàng loạt) lên các nền tảng đã tick</span></label>
+        <label class="check"><input type="checkbox" data-setting="social_show_browser"><span>Hiện trình duyệt khi đăng (để theo dõi)</span></label>
+      </div>
+      <button class="btn btn-ghost btn-sm full-w" id="socCheck"><span data-icon="refresh"></span>Kiểm tra lại đăng nhập</button>
+    </section>
   </aside>
 
   <!-- CENTER -->
@@ -268,6 +301,7 @@
     <div class="tabs">
       <button class="tab active" data-tab="boxes"><span>Danh sách Box (<span id="boxTotal">0</span>)</span></button>
       <button class="tab" data-tab="batch"><span>Tiến độ hàng loạt</span><span class="pill-count" id="batchTotal" hidden>0</span></button>
+      <button class="tab" data-tab="posts"><span>Đăng bài</span><span class="pill-count" id="postTotal" hidden>0</span></button>
     </div>
 
     <div class="center-body">
@@ -290,6 +324,20 @@
             <tbody id="batchBody"></tbody>
           </table>
           <div class="empty" id="batchEmpty">Chưa có hàng loạt nào. Chọn “Nhiều link hàng loạt” ở cột trái, dán link rồi bấm “Bắt đầu tạo hàng loạt”.</div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="panePosts">
+        <div class="list-head">
+          <h3><span data-icon="send"></span>Đăng mạng xã hội <span class="pill" id="postCount">0 lượt</span></h3>
+          <div class="small"><a href="#" id="postPick">＋ Đăng video có sẵn</a><span class="sep">|</span><a href="#" id="postClear">Xoá lịch sử</a></div>
+        </div>
+        <div class="table-wrap">
+          <table class="batch-table">
+            <thead><tr><th>Lúc</th><th>Video</th><th>Nền tảng</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+            <tbody id="postBody"></tbody>
+          </table>
+          <div class="empty" id="postEmpty">Chưa đăng video nào. Render xong bấm “Đăng lên MXH” dưới khung xem trước, hoặc nút “Đăng” trong bảng hàng loạt.</div>
         </div>
       </div>
     </div>
@@ -356,6 +404,26 @@
     <div class="row between">
       <button class="btn btn-ghost btn-sm" id="dictAdd"><span data-icon="plus"></span>Thêm dòng</button>
       <div class="row gap-s"><button class="btn btn-secondary" data-close>Huỷ</button><button class="btn btn-primary" id="dictSave">Lưu từ điển</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Post dialog -->
+<div class="modal" id="postModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h3><span data-icon="send"></span>Đăng lên mạng xã hội</h3><button class="icon-btn" data-close-post><span data-icon="x"></span></button></div>
+    <div class="small muted" id="postVideo"></div>
+    <label class="field-label small mt">Đăng lên</label>
+    <div class="soc-pick" id="postPlatforms"></div>
+    <label class="field-label small mt">Tiêu đề (YouTube) <span class="tiny muted" id="postTitleCount"></span></label>
+    <input type="text" class="full-w" id="postTitle" maxlength="100">
+    <label class="field-label small mt">Mô tả / caption <span class="tiny muted" id="postCaptionCount"></span></label>
+    <textarea id="postCaption" rows="6" class="full-w"></textarea>
+    <p class="hint">Threads chỉ lấy 500 ký tự đầu. Mô tả mặc định lấy từ chữ của bài gốc + hashtag ở mục 5.</p>
+    <label class="check"><input type="checkbox" id="postDry"><span>Chạy thử: điền hết nhưng <b>không bấm Đăng</b> (YouTube Studio vẫn giữ một bản nháp riêng tư, xoá trong mục Nội dung)</span></label>
+    <div class="row between mt">
+      <span class="tiny muted">Các lượt đăng chạy lần lượt, xem ở tab “Đăng bài”.</span>
+      <div class="row gap-s"><button class="btn btn-secondary" data-close-post>Huỷ</button><button class="btn btn-primary" id="postGo"><span data-icon="send"></span>Đăng</button></div>
     </div>
   </div>
 </div>

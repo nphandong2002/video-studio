@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from studio import cloud
+from studio.social import auto_post, default_caption
 from studio import settings as settings_store
 from studio.capture import CaptureError, Project, capture, parse_links
 from studio.compose import RenderError, render_video
@@ -65,6 +66,8 @@ class BatchItem:
     seconds: float | None = None
     elapsed: float | None = None
     warnings: list[str] = field(default_factory=list)
+    title: str = ""
+    caption: str = ""
 
 
 async def read_pictures(project: Project, cfg: Any, log_tag: str = "OCR",
@@ -115,6 +118,12 @@ def assign_memes(project: Project, cfg: Any) -> int:
         count += 1
     project.save()
     return count
+
+
+def post_text(project: Project) -> str:
+    """The original post's text: the default title / caption of the video."""
+    post = next((b for b in project.boxes if b.kind == "post"), None)
+    return post.text if post else ""
 
 
 async def share_video(cfg: Any, video: Path, prefix: str = "") -> str | None:
@@ -220,7 +229,10 @@ class Studio:
         for warning in result.warnings:
             bus.log("CẢNH BÁO", warning)
         remote = await share_video(cfg, result.video)
+        title, caption = default_caption(post_text(project), cfg.social_hashtags)
         self.last_result = {
+            "title": title,
+            "caption": caption,
             "video_url": registry.url(result.video),
             "path": str(result.video),
             "name": result.video.name,
@@ -230,6 +242,7 @@ class Studio:
             "remote": remote,
         }
         bus.emit("result", self.last_result)
+        auto_post(result.video, post_text(project))
         bus.log("DONE", f"Xuất video thành công: {result.video.name} "
                         f"({result.seconds:.1f}s, mất {result.elapsed:.1f}s)", 100)
         bus.status(f"Hoàn tất: {result.video.name}", 100, busy=False)
@@ -360,8 +373,10 @@ class Studio:
                 item.video_path = str(result.video)
                 item.seconds = round(result.seconds, 1)
                 item.warnings = result.warnings
+                item.title, item.caption = default_caption(post_text(project), cfg.social_hashtags)
                 bus.log("DONE", f"{prefix} Xuất video: {result.video.name}", 100)
                 await share_video(cfg, result.video, prefix + " ")
+                auto_post(result.video, post_text(project), prefix + " ")
             except asyncio.CancelledError:
                 item.status, item.detail = "stopped", "Đã dừng"
                 self._emit_batch()

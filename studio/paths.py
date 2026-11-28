@@ -15,6 +15,9 @@ PRESETS = DATA / "presets"
 TTS_CACHE = DATA / "tts_cache"
 PROFILE = DATA / "chrome-profile"
 SETTINGS_FILE = DATA / "settings.json"
+SOCIAL_PROFILE = DATA / "social-profile"  # browser profile logged into the social sites
+SOCIAL_FILE = DATA / "social.json"  # login status + post history
+YOUTUBE_TOKEN = DATA / "youtube_token.json"  # OAuth refresh token (YouTube API)
 ASSETS = ROOT / "assets"
 
 for folder in (DATA, JOBS, PRESETS, TTS_CACHE, ASSETS / "memes", ASSETS / "bgm",

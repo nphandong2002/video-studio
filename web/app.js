@@ -717,8 +717,10 @@
     if (v.getAttribute("src") !== result.video_url) v.src = result.video_url;
     $("#resultInfo").innerHTML = `<b>${esc(result.name || "")}</b><br>${result.seconds ? result.seconds + " giây" : ""}${result.elapsed ? ` · render ${result.elapsed}s` : ""}
       ${result.warnings && result.warnings.length ? `<br><span style="color:#fcd34d">${result.warnings.map(esc).join("<br>")}</span>` : ""}
-      <br><a href="#" id="revealResult">Mở vị trí file</a>`;
+      <br><a href="#" id="revealResult">Mở vị trí file</a>
+      <button class="btn btn-primary btn-sm full-w mt" id="postResult">${icon("send")}Đăng lên MXH</button>`;
     $("#revealResult").onclick = (e) => { e.preventDefault(); api("/api/open", { target: result.path }).catch(fail); };
+    $("#postResult").onclick = () => openPost(result);
     showPreviewMode("result");
     if (play) v.play().catch(() => {});
   }
@@ -759,18 +761,128 @@
         <td class="detail ${item.status}">${esc(item.detail)}</td>
         <td class="right">${item.status === "done" ? `<div class="row gap-s" style="justify-content:flex-end">
           <button class="btn btn-primary btn-sm" data-view="${item.id}">${icon("play")}Xem</button>
+          <button class="btn btn-secondary btn-sm" data-post="${item.id}">${icon("send")}Đăng</button>
           <button class="icon-btn" data-reveal="${item.id}" title="Mở vị trí file">${icon("folder")}</button></div>` : ""}</td>
       </tr>`;
     }).join("");
     $$("[data-copy]", body).forEach((b) => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast("Đã copy link")));
     $$("[data-view]", body).forEach((b) => b.onclick = () => {
       const item = batchItems.find((i) => String(i.id) === b.dataset.view);
-      setResult({ video_url: item.video_url, path: item.video_path, name: item.video_path.split(/[\\/]/).pop(), seconds: item.seconds, elapsed: item.elapsed, warnings: item.warnings }, true);
+      setResult(batchResult(item), true);
+    });
+    $$("[data-post]", body).forEach((b) => b.onclick = () => {
+      openPost(batchResult(batchItems.find((i) => String(i.id) === b.dataset.post)));
     });
     $$("[data-reveal]", body).forEach((b) => b.onclick = () => {
       const item = batchItems.find((i) => String(i.id) === b.dataset.reveal);
       api("/api/open", { target: item.video_path }).catch(fail);
     });
+  }
+
+  function batchResult(item) {
+    return { video_url: item.video_url, path: item.video_path, name: item.video_path.split(/[\\/]/).pop(), seconds: item.seconds, elapsed: item.elapsed, warnings: item.warnings, title: item.title, caption: item.caption };
+  }
+
+  // ---------------------------------------------------------------- social posting
+  let social = { platforms: [], posts: [] };
+  const POST_STATUS = { queued: ["clock", "Chờ đăng"], running: ["loader", "Đang đăng"], done: ["check", "Xong"], error: ["x", "Lỗi"] };
+  const SOC_COLOR = { tiktok: "#ff2d55", youtube: "#ff0033", facebook: "#1877f2", instagram: "#d62976", threads: "#94a3b8" };
+  const platformName = (id) => (social.platforms.find((p) => p.id === id) || { name: id }).name;
+
+  function renderSocial(state) {
+    if (state) social = state;
+    const targets = cfg.social_targets || [];
+    const list = $("#socList");
+    const loginOpen = social.login_open;
+    list.innerHTML = social.platforms.map((p) => {
+      const note = p.mode === "api" ? (p.connected ? `API · ${esc(p.account || "")}` : "API · chưa kết nối") : (p.connected ? "Đã đăng nhập" : "Chưa đăng nhập");
+      const opening = loginOpen === p.id;
+      return `<div class="soc-row${p.connected ? " on" : ""}">
+        <label class="check nomb"><input type="checkbox" data-target="${p.id}" ${targets.includes(p.id) ? "checked" : ""}>
+          <i class="soc-dot" style="background:${SOC_COLOR[p.id]}"></i><b>${esc(p.name)}</b></label>
+        <span class="tiny ${p.connected ? "ok" : "muted"}">${opening ? "Đang mở cửa sổ..." : note}</span>
+        <button class="btn btn-ghost btn-sm" data-soc="${p.id}" ${loginOpen ? "disabled" : ""}>${p.connected ? "Ngắt" : "Kết nối"}</button>
+      </div>`;
+    }).join("");
+    const on = social.platforms.filter((p) => p.connected).length;
+    const badge = $("#socBadge");
+    badge.textContent = `${on}/${social.platforms.length} kết nối`;
+    badge.className = "mini-chip" + (on ? " ok" : "");
+    $$("[data-target]", list).forEach((c) => (c.onchange = () => {
+      const set = new Set(cfg.social_targets || []);
+      if (c.checked) set.add(c.dataset.target); else set.delete(c.dataset.target);
+      setSetting("social_targets", [...set], true);
+    }));
+    $$("[data-soc]", list).forEach((b) => (b.onclick = async () => {
+      await flush();
+      const p = social.platforms.find((x) => x.id === b.dataset.soc);
+      try {
+        if (p.connected) {
+          if (!confirm(`Ngắt kết nối ${p.name}? (xoá phiên đăng nhập đã lưu trên máy này)`)) return;
+          await api("/api/social/disconnect", { platform: p.id });
+        } else {
+          const data = await api("/api/social/connect", { platform: p.id });
+          toast(data.auth_url ? "Đã mở trang Google: chọn kênh rồi bấm Cho phép." : `Đăng nhập ${p.name} trong cửa sổ vừa mở, xong thì đóng cửa sổ.`);
+        }
+      } catch (e) { fail(e); }
+    }));
+    renderPosts();
+  }
+
+  function renderPosts() {
+    const posts = social.posts || [];
+    const body = $("#postBody");
+    $("#postEmpty").hidden = posts.length > 0;
+    const active = posts.filter((p) => p.status === "queued" || p.status === "running").length;
+    $("#postTotal").hidden = !active;
+    $("#postTotal").textContent = active;
+    $("#postCount").textContent = `${posts.length} lượt`;
+    body.innerHTML = posts.map((p) => {
+      const [ic, label] = POST_STATUS[p.status] || POST_STATUS.queued;
+      const spin = p.status === "running";
+      const when = new Date(p.created * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+      const cls = p.status === "done" ? "done" : p.status === "error" ? "error" : spin ? "render" : "waiting";
+      return `<tr class="${spin ? "running" : ""}">
+        <td class="nowrap">${esc(when)}</td>
+        <td><div class="linkcell" title="${esc(p.video)}">${esc(p.video.split(/[\\/]/).pop())}</div></td>
+        <td class="nowrap"><i class="soc-dot" style="background:${SOC_COLOR[p.platform]}"></i>${esc(platformName(p.platform))}${p.dry_run ? ' <span class="tiny muted">(thử)</span>' : ""}</td>
+        <td><span class="status-pill ${cls}">${icon(ic, spin ? "spin" : "")}${label}</span></td>
+        <td class="detail ${cls}">${esc(p.detail)}${p.url ? ` <a href="${esc(p.url)}" target="_blank" rel="noreferrer">Mở ${icon("external")}</a>` : ""}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  let postTarget = null;
+  function openPost(result) {
+    if (!result || !result.path) return;
+    postTarget = result;
+    $("#postVideo").textContent = "Video: " + (result.name || result.path);
+    const targets = cfg.social_targets || [];
+    $("#postPlatforms").innerHTML = social.platforms.map((p) => `<label class="soc-chip${p.connected ? "" : " off"}" title="${p.connected ? "" : "Chưa kết nối"}">
+      <input type="checkbox" value="${p.id}" ${targets.includes(p.id) ? "checked" : ""}><i class="soc-dot" style="background:${SOC_COLOR[p.id]}"></i>${esc(p.name)}${p.connected ? "" : " ⚠"}</label>`).join("");
+    $("#postTitle").value = result.title || (result.name || "").replace(/\.mp4$/i, "");
+    $("#postCaption").value = result.caption || cfg.social_hashtags || "";
+    $("#postDry").checked = false;
+    countPost();
+    $("#postModal").hidden = false;
+  }
+  function countPost() {
+    $("#postTitleCount").textContent = `${$("#postTitle").value.length}/100`;
+    $("#postCaptionCount").textContent = `${$("#postCaption").value.length} ký tự`;
+  }
+  async function submitPost() {
+    const platforms = $$("#postPlatforms input:checked").map((c) => c.value);
+    if (!platforms.length) return toast("Hãy chọn ít nhất một nền tảng.", true);
+    const missing = platforms.filter((id) => !(social.platforms.find((p) => p.id === id) || {}).connected);
+    if (missing.length && !confirm(`Chưa kết nối: ${missing.map(platformName).join(", ")}. Vẫn thử đăng?`)) return;
+    const dry = $("#postDry").checked;
+    try {
+      const data = await api("/api/social/post", { video: postTarget.path, platforms, title: $("#postTitle").value, caption: $("#postCaption").value, dry_run: dry });
+      cfg.social_targets = platforms;
+      $("#postModal").hidden = true;
+      switchTab("posts");
+      toast(`Đã xếp hàng ${data.count} lượt ${dry ? "chạy thử" : "đăng"}.`);
+    } catch (e) { fail(e); }
   }
 
   function countLinks() {
@@ -912,6 +1024,7 @@
     $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
     $("#paneBoxes").classList.toggle("active", name === "boxes");
     $("#paneBatch").classList.toggle("active", name === "batch");
+    $("#panePosts").classList.toggle("active", name === "posts");
   }
 
   // dictionary
@@ -1006,6 +1119,25 @@
       await flush();
       try { await api("/api/cloud/sync", {}); } catch (e) { fail(e); }
     };
+    $("#socCheck").onclick = async () => {
+      const b = $("#socCheck");
+      b.disabled = true;
+      try { renderSocial(await api("/api/social/check", {})); toast("Đã kiểm tra đăng nhập."); } catch (e) { fail(e); }
+      b.disabled = false;
+    };
+    $("#ytHelp").onclick = (e) => { e.preventDefault(); window.open("https://console.cloud.google.com/apis/credentials", "_blank"); };
+    $("#postClear").onclick = (e) => { e.preventDefault(); api("/api/social/clear", {}).catch(fail); };
+    $("#postPick").onclick = async (e) => {
+      e.preventDefault();
+      try {
+        const data = await api("/api/pick", { kind: "file", filter: "video", initial: cfg.output_dir });
+        if (data.path) openPost({ path: data.path, name: data.path.split(/[\\/]/).pop() });
+      } catch (err) { fail(err); }
+    };
+    $("#postGo").onclick = submitPost;
+    $("#postTitle").oninput = countPost;
+    $("#postCaption").oninput = countPost;
+    $$("[data-close-post]").forEach((b) => (b.onclick = () => ($("#postModal").hidden = true)));
     $("#dictAdd").onclick = () => $("#dictRows").appendChild(dictRow("", ""));
     $$("[data-close]").forEach((b) => (b.onclick = () => ($("#dictModal").hidden = true)));
     $("#dictSave").onclick = () => {
@@ -1040,6 +1172,7 @@
         case "batch": batchItems = ev.items; renderBatch(); break;
         case "profile": S.profile = ev.profile; setProfileChip(ev.profile, ev.login_open); break;
         case "cloud": renderCloud(ev); break;
+        case "social": renderSocial(ev); break;
         case "folders": refreshFolderInfo(); refreshBackground(); loadMemes().then(renderPreview); break;
       }
     };
@@ -1065,6 +1198,7 @@
     }
     setProfileChip(S.profile, S.login_open);
     cloud = S.cloud;
+    social = S.social;
     $("#ocrInfo").textContent = S.ocr ? "đã cài" : "chưa cài VietOCR";
     buildVoices();
     buildPresets();
@@ -1075,6 +1209,7 @@
     setBusy(S.busy, S.busy_kind);
     if (S.project) loadProject(S.project); else renderBoxes();
     if (S.batch && S.batch.length) { batchItems = S.batch; renderBatch(); }
+    renderSocial();
     if (S.result) {
       setResult(S.result, false);
       setStatus(`Video gần nhất: ${S.result.name}`, 100, false);

@@ -417,3 +417,21 @@ input[type="range"] { width: 100%; accent-color: var(--primary2); margin: 6px 0 
 .steps-actions { margin-top: 4px; }
 .pv-meme.sticker { background: transparent; overflow: visible; }
 .pv-meme.sticker img, .pv-meme.sticker video { object-fit: contain; }
+
+/* social posting */
+.soc-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.soc-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+.soc-row.on { border-color: rgba(34, 197, 94, 0.35); }
+.soc-row .tiny { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-row .tiny.ok { color: #86efac; }
+.soc-row b { color: var(--text); font-weight: 600; font-size: 12.5px; }
+.soc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; flex: none; }
+.soc-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.soc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line2); background: var(--panel2); cursor: pointer; font-size: 12.5px; }
+.soc-chip input { accent-color: var(--primary2); margin-right: 4px; }
+.soc-chip.off { opacity: 0.7; }
+.hint.warn { color: #fcd34d; font-style: normal; }
+.nomb { margin-bottom: 0; }
+.nomt { margin-top: 0; }
+#postModal textarea { resize: vertical; font: inherit; }
+.status-pill.waiting { color: var(--muted); }

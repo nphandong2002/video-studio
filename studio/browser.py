@@ -28,6 +28,11 @@ class BrowserManager:
             self._playwright = await async_playwright().start()
         return self._playwright
 
+    async def playwright(self) -> Playwright:
+        """The shared Playwright driver (also used by the social poster)."""
+        async with self._lock:
+            return await self._pw()
+
     async def browser(self) -> Browser:
         async with self._lock:
             if self._browser is None or not self._browser.is_connected():

@@ -96,6 +96,35 @@ ghi vào log). Thu hồi bất cứ lúc nào ở trang Bảo mật của Nextcl
 dùng app password của tài khoản mình, và thư mục `VideoStudio` có thể chia sẻ cho cả nhóm trên
 Nextcloud (khi đó đặt *Thư mục chung* đúng đường dẫn thư mục được chia sẻ trong tài khoản họ).
 
+## Đăng mạng xã hội
+
+Mục **5. Đăng mạng xã hội** đăng video đã xuất lên TikTok, YouTube Shorts, Facebook Reels,
+Instagram Reels và Threads.
+
+| Nền tảng | Cách đăng | Cần gì |
+|---|---|---|
+| TikTok, Facebook Reels, Instagram Reels, Threads | Trình duyệt Edge tự mở trang đăng của nền tảng, chọn video, điền mô tả, bấm Đăng | Bấm **Kết nối** → **tự đăng nhập** trong cửa sổ vừa mở → đóng cửa sổ. Phiên lưu ở `data/social-profile`. |
+| YouTube Shorts — *API chính thức* | YouTube Data API v3 (OAuth, PKCE) | Một OAuth client loại **Desktop app** trong dự án Google Cloud của bạn (bật *YouTube Data API v3*, thêm email của bạn vào *Test users*), tải file `client_secret_….json`, chọn nó ở mục 5 rồi bấm **Kết nối**. Token lưu ở `data/youtube_token.json`. |
+| YouTube Shorts — *Trình duyệt* | YouTube Studio như các nền tảng trên | Đăng nhập Google trong cửa sổ Kết nối. |
+
+- Render xong bấm **Đăng lên MXH** dưới khung xem trước (hoặc **Đăng** ở bảng hàng loạt, hoặc
+  **＋ Đăng video có sẵn** ở tab *Đăng bài*). Tiêu đề và mô tả mặc định lấy từ chữ của bài gốc +
+  hashtag ở mục 5; sửa được trước khi đăng.
+- **Tự đăng mỗi video vừa render** (kể cả hàng loạt) lên các nền tảng đã tick.
+- **Chạy thử**: điền hết nhưng không bấm Đăng, cửa sổ giữ 20 giây để bạn xem.
+- Các lượt đăng chạy lần lượt; trạng thái, lỗi và link ở tab **Đăng bài** (lưu trong
+  `data/social.json`).
+
+Lưu ý:
+
+- Google để video tải lên qua API ở chế độ **riêng tư** cho tới khi dự án Google Cloud qua
+  [kiểm duyệt API](https://support.google.com/youtube/contact/yt_api_form); hạn mức miễn phí
+  ~6 video/ngày; app Google ở chế độ *Testing* phải Kết nối lại sau 7 ngày.
+- Đăng bằng trình duyệt phụ thuộc giao diện từng trang: khi nền tảng đổi giao diện, bước bị
+  hỏng sẽ báo lỗi kèm tên bước. Tự động hoá đăng bài có thể trái điều khoản của nền tảng và
+  có rủi ro bị hạn chế tài khoản; nên giữ nhịp đăng vừa phải.
+- App không lưu hay nhập mật khẩu; đăng nhập luôn do bạn làm trong cửa sổ trình duyệt.
+
 ## Giọng đọc
 
 | Loại | Giọng | Ghi chú |
@@ -127,8 +156,7 @@ bị khoá và video được mã hoá bằng CPU (libx264). App tự kiểm tra
 - Bản quyền: nhạc, meme, gameplay của người khác dễ bị TikTok/YouTube/Facebook tắt tiếng
   hoặc hạn chế. Nên dùng nội dung bạn có quyền sử dụng. Ảnh chụp có tên & ảnh đại diện người
   bình luận — cân nhắc trước khi đăng.
-- Chưa có: nguồn meme online (Vlipsy…), đăng bài tự động lên TikTok/Reels/Shorts
-  (bot cũ `threads-shorts-automation` có phần đăng bài).
+- Chưa có: nguồn meme online (Vlipsy…).
 
 ## Cấu trúc
 
@@ -142,6 +170,9 @@ studio/
   compose.py    dựng MP4: giọng, thẻ, nền, meme, nhạc (ffmpeg)
   voice.py      giọng Edge + VieNeu, cache, dự phòng offline
   cloud.py      thư viện chung Nextcloud (WebDAV): đồng bộ, tải video lên
+  social.py     đăng mạng xã hội: trạng thái kết nối, hàng đợi, lịch sử
+  poster.py     đăng qua trình duyệt (TikTok, Facebook, Instagram, Threads, YouTube Studio)
+  youtube.py    YouTube Data API: OAuth + tải lên resumable
   backgrounds.py  14 hiệu ứng nền 3D (ffmpeg) + chọn file ngẫu nhiên
   media.py      chạy ffmpeg có tiến độ, xử lý WAV, kiểm tra NVENC
   settings.py   cài đặt lưu ở data/settings.json
@@ -159,7 +190,8 @@ tests/          test offline: .venv\Scripts\python -m pytest
 | Bố cục *Thẻ trên + Meme dưới*, thẻ tối, nền Synthwave, nhạc nền | Đúng bố cục, meme bo góc, nhạc nhỏ dưới giọng |
 | Hàng loạt 2 link, 2 luồng | 2/2 thành công; link không phải Threads bị bỏ qua |
 | Giọng Edge + VieNeu offline, nghe thử | Chạy; Edge có lúc bị chặn tạm → dự phòng VieNeu |
-| `pytest` | 22 test đạt (Nextcloud giả lập, tách dòng, gom bình luận, giọng theo người nói) |
+| `pytest` | 28 test đạt (Nextcloud giả lập, tách dòng, gom bình luận, giọng theo người nói, caption, YouTube API giả lập) |
+| Đăng MXH (2026-11-28) | Mở Edge trang đăng TikTok, phát hiện chưa đăng nhập và báo lỗi; YouTube API báo thiếu client_secret; chặn đường dẫn ngoài Output. **Chưa thử đăng thật** (cần tài khoản đã kết nối). |
 | Hiện từng dòng + meme theo dòng | Ảnh chat 7 bong bóng: chú thích → mở dần từng dòng, meme ở dòng 3, 6 và 1 comment; cả 2 bố cục |
 | Nextcloud thật | Đăng nhập app password, tạo thư mục, đồng bộ (chưa có file), tự tải video xuất lên chạy được |
 | VietOCR | Ảnh chụp bình luận Facebook & TikTok thật trong bài đã quét: tách đúng từng bình luận + tên người dùng; ảnh chat: đúng từng bong bóng, trái/phải |
